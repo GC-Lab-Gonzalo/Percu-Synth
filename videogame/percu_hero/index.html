@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Percu Hero — GC Lab Chile</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,16 +13,17 @@
   :root{ --negro:#000; --crema:#FFF8EC; --ambar:#F5B041; --gris:#8c877c;
     --sans:'Archivo','Arial Black',system-ui,sans-serif; }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;background:var(--negro);color:var(--crema);font-family:var(--sans);overflow:hidden}
-  #lienzo{position:fixed;inset:0;display:block;width:100vw;height:100vh}
+  html,body{height:100%;background:var(--negro);color:var(--crema);font-family:var(--sans);overflow:hidden;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  #lienzo{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
   #conn{position:fixed;top:22px;right:18px;display:flex;align-items:center;gap:8px;z-index:5;
     font-size:11px;font-weight:800;font-stretch:125%;text-transform:uppercase;color:var(--gris)}
   #connDot{width:12px;height:12px;background:#3a3833}
   #connDot.ok{background:var(--ambar)}
 
-  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;background:rgba(0,0,0,.86)}
+  .overlay{position:fixed;inset:0;display:flex;z-index:10;background:rgba(0,0,0,.86);overflow-y:auto;padding:18px 0}
   .overlay.hide{display:none}
-  .panel{width:min(620px,calc(100vw - 32px));text-align:left}
+  .panel{width:min(620px,calc(100vw - 32px));text-align:left;margin:auto}
   .panel h1{font-size:clamp(40px,9vw,84px);font-weight:900;font-stretch:125%;text-transform:uppercase;line-height:.92}
   .panel h1 b{color:var(--ambar);font-weight:900}
   .panel p{font-size:16px;font-weight:500;line-height:1.5;margin-top:14px;color:var(--crema)}
@@ -40,11 +41,29 @@
   .cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
   .cifras div{font-size:12px;font-weight:700;font-stretch:125%;text-transform:uppercase;color:var(--gris)}
   .cifras b{display:block;font-size:30px;font-weight:900;color:var(--crema)}
+  #ovFin .nota{font-size:clamp(70px,14vw,120px)}
+  /* Ranking: el nombre y la tabla de mejores puntajes */
+  .rankform{display:flex;gap:10px;margin-top:22px}
+  .rankform input{flex:1;min-width:0;font-family:var(--sans);font-size:18px;font-weight:700;padding:10px 12px;
+    background:#000;color:var(--crema);border:2px solid var(--crema);border-radius:0;outline:none}
+  .rankform input:focus{border-color:var(--ambar)}
+  .rankform input::placeholder{color:#55524b}
+  ol.rank{list-style:none;margin-top:12px}
+  ol.rank li{display:grid;grid-template-columns:2em 1fr auto;gap:10px;padding:6px 0;border-bottom:1px solid #2a2823;
+    font-size:16px;font-weight:600;color:var(--crema)}
+  ol.rank li span:first-child{color:var(--gris)}
+  ol.rank li span:last-child{font-weight:800;font-variant-numeric:tabular-nums}
+  ol.rank li.yo, ol.rank li.yo span:first-child{color:var(--ambar)}
+  ol.rank li.vacio{display:block;color:var(--gris);border:0}
+  #btnPausa{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;display:none}
+  body.tactil.jugando #btnPausa{display:block}
+  body.tactil #conn{display:none}
 </style>
 </head>
 <body>
 <canvas id="lienzo"></canvas>
 <div id="conn"><span id="connTxt">Sin placa</span><span id="connDot"></span></div>
+<button class="btn chico" id="btnPausa">Pausa</button>
 
 <div id="ovInicio" class="overlay">
   <div class="panel">
@@ -65,6 +84,7 @@
       <button class="btn" id="btnJugar">Jugar</button>
     </div>
     <div class="fila" style="margin-top:12px">
+      <button class="btn chico" id="btnRanking">Ranking</button>
       <button class="btn chico" id="btnCalibrar">Calibrar</button>
       <esp-web-install-button id="instalador">
         <button slot="activate" class="btn chico">Instalar firmware</button>
@@ -97,6 +117,15 @@
   </div>
 </div>
 
+<div id="ovRank" class="overlay hide">
+  <div class="panel">
+    <h1>Ranking</h1>
+    <p id="rankTitulo">—</p>
+    <ol class="rank" id="rankListaMenu"></ol>
+    <div class="fila"><button class="btn prim" id="rankVolver">Volver</button></div>
+  </div>
+</div>
+
 <div id="ovPerdio" class="overlay hide">
   <div class="panel">
     <h1>Sin<br><b>energía</b></h1>
@@ -105,7 +134,7 @@
       <button class="btn prim" id="btnOtra2">Otra vez</button>
       <button class="btn" id="btnMenu2">Menú</button>
     </div>
-    <p class="tenue">BTN3 o Enter: otra vez</p>
+    <p class="tenue soloPc">BTN3 o Enter: otra vez</p>
   </div>
 </div>
 
@@ -119,11 +148,19 @@
       <div><b id="finCombo">0</b>racha más larga</div>
       <div><b id="finPerf">0</b>perfectos</div>
     </div>
+    <div id="rank">
+      <div class="rankform" id="rankForm">
+        <input id="rankNombre" maxlength="12" placeholder="Tu nombre" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+        <button class="btn" id="rankGuardar">Guardar</button>
+      </div>
+      <p class="tenue" id="rankMsg"></p>
+      <ol class="rank" id="rankLista"></ol>
+    </div>
     <div class="fila">
       <button class="btn prim" id="btnOtra">Otra vez</button>
       <button class="btn" id="btnMenu">Menú</button>
     </div>
-    <p class="tenue">BTN3 o Enter: otra vez</p>
+    <p class="tenue soloPc">BTN3 o Enter: otra vez</p>
   </div>
 </div>
 
@@ -3955,8 +3992,8 @@ let juicio={txt:'',t:-9}, efectos=[], eventos=[];
 const golpe={bombo:-9,martillo:-9,piston:-9};
 const abajo=[0,0,0,0,0];
 let fuente='teclado';
-const cal={placa:0.025,teclado:0};
-try{ const c=JSON.parse(localStorage.getItem('percuhero_cal')||'null'); if(c){ cal.placa=+c.placa||0; cal.teclado=+c.teclado||0; } }catch(e){}
+const cal={placa:0.025,teclado:0,tactil:0};
+try{ const c=JSON.parse(localStorage.getItem('percuhero_cal')||'null'); if(c){ cal.placa=+c.placa||0; cal.teclado=+c.teclado||0; cal.tactil=+c.tactil||0; } }catch(e){}
 
 // Arma la pista (qué suena en cada compás) y las notas del jugador según la dificultad.
 function construir(){
@@ -4191,7 +4228,8 @@ function programar(){
 
 // ── JUEGO ────────────────────────────────────────────────────────────────────────────────────────
 const $=id=>document.getElementById(id);
-function ver(id){ ['ovInicio','ovCal','ovPausa','ovFin','ovPerdio'].forEach(o=>$(o).classList.toggle('hide',o!==id)); }
+function ver(id){ ['ovInicio','ovCal','ovPausa','ovFin','ovPerdio','ovRank'].forEach(o=>$(o).classList.toggle('hide',o!==id));
+  document.body.classList.toggle('jugando',id===null); }
 function leerRecord(){ try{ return +(localStorage.getItem('percuhero_record_'+cancion+'_'+dif)||0); }catch(e){ return 0; } }
 function pintarDif(){
   document.querySelectorAll('#difs .btn').forEach(b=>b.classList.toggle('sel',+b.dataset.d===dif));
@@ -4202,10 +4240,11 @@ function empezar(){
   audioCerrar(); audioIniciar(); construir();
   puntos=racha=rachaMax=nPerf=nBien=nFalla=0; vida=VIDA_INICIAL; perdio=false; efectos=[]; eventos=[]; juicio={txt:'',t:-9};
   golpe.bombo=golpe.martillo=golpe.piston=-9;
+  rankTurno++; if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
   t0=ac.currentTime+0.6; pasoProg=0; notaProg=0; puerta=true; estado='juego'; ver(null);
   reloj=setInterval(programar,20); programar();
 }
-function menu(){ audioCerrar(); estado='inicio'; pintarDif(); ver('ovInicio'); }
+function menu(){ audioCerrar(); estado='inicio'; rankTurno++; pintarDif(); ver('ovInicio'); }
 function pausar(){ if(estado!=='juego') return; estado='pausa'; ac.suspend(); ver('ovPausa'); }
 function seguir(){ if(estado!=='pausa') return; ac.resume(); estado='juego'; ver(null); }
 function multiplicador(){ return Math.min(4,1+Math.floor(racha/10)); }
@@ -4237,13 +4276,14 @@ function perder(){
   for(const n of notas) if(n.voz){ soltarVoz(n.voz); n.sost=false; }
   const av=Math.max(0,Math.min(100,Math.round(100*(ahora()-t0)/(totalPasos*PASO))));
   $('perdioTxt').textContent='Llegaste al '+av+' % de la canción, con '+Math.round(puntos).toLocaleString('es-CL')+' puntos.';
-  ver('ovPerdio'); setTimeout(()=>{ if(estado==='fin') audioCerrar(); },1800);
+  puntos=Math.round(puntos); ver('ovPerdio'); rankAbrir('ovPerdio','-'); setTimeout(()=>{ if(estado==='fin') audioCerrar(); },1800);
 }
 function pulsar(c,de){
   fuente=de; abajo[c]=1;
   if(estado==='inicio'){ if(c===0){ dif=Math.max(0,dif-1); pintarDif(); } else if(c===4){ dif=Math.min(2,dif+1); pintarDif(); }
     else if(c===1){ elegirCancion(cancion-1); pintarDif(); } else if(c===3){ elegirCancion(cancion+1); pintarDif(); } else if(c===2) empezar(); return; }
-  if(estado==='fin'){ if(c===2) empezar(); return; }
+  if(estado==='fin'){ if(c===2 && performance.now()-finMs>1500) empezar(); return; }   // la espera: que un botón de la canción no se salte el nombre
+  if(estado==='rank'){ if(c===2) menu(); return; }
   if(estado==='cal'){ calToque(); return; }
   if(estado!=='juego') return;
   const tj=tiempoJuicio();
@@ -4279,7 +4319,7 @@ function terminar(){
   $('finNota').textContent=nota; $('finPuntos').textContent=puntos.toLocaleString('es-CL');
   $('finRecord').textContent=puntos>antes?'Récord nuevo en '+DIFS[dif].nombre.toLowerCase():'Récord: '+antes.toLocaleString('es-CL');
   $('finPct').textContent=pct+' %'; $('finCombo').textContent=rachaMax; $('finPerf').textContent=nPerf;
-  ver('ovFin'); setTimeout(()=>{ if(estado==='fin') audioCerrar(); },1500);
+  ver('ovFin'); rankAbrir('ovFin',nota); setTimeout(()=>{ if(estado==='fin') audioCerrar(); },1500);
 }
 
 // ── Calibración: 16 bombos; se mide cuánto tarda en llegar el toque respecto del golpe que se OYE ──
@@ -4303,7 +4343,7 @@ function calFin(){
     cal[fuente]=Math.max(-0.08,Math.min(0.25,med));
     try{ localStorage.setItem('percuhero_cal',JSON.stringify(cal)); }catch(e){}
     $('calNum').textContent=(med>=0?'+':'')+Math.round(cal[fuente]*1000)+' ms';
-    $('calTxt').textContent='Ajuste guardado para '+(fuente==='placa'?'la placa':'el teclado')+'.';
+    $('calTxt').textContent='Ajuste guardado para '+(fuente==='placa'?'la placa':fuente==='tactil'?'la pantalla táctil':'el teclado')+'.';
   } else { $('calNum').textContent='—'; $('calTxt').textContent='Faltaron toques. Prueba de nuevo.'; }
   audioCerrar();
 }
@@ -4348,18 +4388,120 @@ function parsear(linea){                          // A,ax,ay,az,gx,gy,gz,p1..p4,
   const p=linea.split(','); if(p.length!==16) return;
   for(let i=0;i<5;i++){ const b=+p[11+i]; if(b!==placa[i]){ placa[i]=b; if(b) pulsar(i,'placa'); else soltar(i); } }
 }
+// ── RANKING ──────────────────────────────────────────────────────────────────────────────────────
+// Una tabla por canción y dificultad. En la web (gclabchile.com/percu-hero) la guarda ranking.php y es
+// la misma para todos; abierto desde el disco, o si el servidor no contesta, queda en este navegador.
+// Un nombre aparece una sola vez por tabla, con su mejor puntaje.
+let rankWeb=/^https?:$/.test(location.protocol), rankTurno=0, rankListo=false, rankNota='-', finMs=0;
+function rankLocal(c,d){ try{ const t=JSON.parse(localStorage.getItem('percuhero_ranking_'+c+'_'+d)||'[]'); return Array.isArray(t)?t:[]; }catch(e){ return []; } }
+async function rankPedir(c,d){
+  if(rankWeb){
+    try{ const r=await fetch('ranking.php?c='+c+'&d='+d,{cache:'no-store'}); const j=await r.json(); if(j && j.ok) return {top:j.top,web:true}; }catch(e){}
+    rankWeb=false;                                   // sin servidor (o sin PHP): tabla de este navegador
+  }
+  return {top:rankLocal(c,d).slice(0,10),web:false};
+}
+async function rankMandar(c,d,e){
+  if(rankWeb){
+    try{
+      const r=await fetch('ranking.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c,d,nombre:e.n,puntos:e.p,nota:e.nota})});
+      const j=await r.json(); if(j && (j.ok||j.error)){ j.web=true; return j; }
+    }catch(err){}
+  }
+  const t=rankLocal(c,d), k=e.n.toLowerCase(), v=t.find(x=>String(x.n).toLowerCase()===k);
+  if(!v) t.push(e); else if(e.p>v.p) Object.assign(v,e);
+  t.sort((a,b)=>b.p-a.p); t.length=Math.min(t.length,50);
+  try{ localStorage.setItem('percuhero_ranking_'+c+'_'+d,JSON.stringify(t)); }catch(err){}
+  return {ok:true,top:t.slice(0,10),puesto:t.findIndex(x=>String(x.n).toLowerCase()===k)+1,web:false};
+}
+function rankPintar(ol,top,yo,cuantos){
+  ol.textContent='';
+  const k=(yo||'').toLowerCase();
+  top.slice(0,cuantos).forEach((e,i)=>{
+    const li=document.createElement('li'); if(k && String(e.n).toLowerCase()===k) li.className='yo';
+    for(const x of [i+1, e.n, (+e.p).toLocaleString('es-CL')]){ const s=document.createElement('span'); s.textContent=x; li.appendChild(s); }
+    ol.appendChild(li);
+  });
+  if(!top.length){ const li=document.createElement('li'); li.className='vacio'; li.textContent='Todavía no hay puntajes. El primero puede ser el tuyo.'; ol.appendChild(li); }
+}
+function rankNombreGuardado(){ try{ return localStorage.getItem('percuhero_nombre')||''; }catch(e){ return ''; } }
+// Al terminar (o al quedarse sin energía): el bloque del ranking se pone en esa pantalla, con el campo del nombre.
+async function rankAbrir(panel,nota){
+  const turno=++rankTurno; finMs=performance.now(); rankListo=false; rankNota=nota;
+  const caja=$('rank'), pan=$(panel).querySelector('.panel'), filas=pan.querySelectorAll(':scope > .fila');
+  pan.insertBefore(caja,filas[filas.length-1]);
+  const puede=!AUTO && puntos>0;
+  $('rankForm').style.display=puede?'':'none'; $('rankMsg').textContent=''; $('rankGuardar').disabled=false;
+  $('rankNombre').value=rankNombreGuardado(); $('rankLista').textContent='';
+  if(puede && !TACTIL) setTimeout(()=>{ if(turno===rankTurno) $('rankNombre').focus(); },350);
+  const c=cancion, d=dif, r=await rankPedir(c,d);
+  if(turno!==rankTurno) return;
+  rankPintar($('rankLista'),r.top,'',5);
+}
+async function rankGuardar(){
+  if(rankListo || estado!=='fin') return;
+  const nombre=$('rankNombre').value.replace(/\s+/g,' ').trim().slice(0,12);
+  if(!nombre){ $('rankMsg').textContent='Escribe tu nombre para guardar el puntaje.'; $('rankNombre').focus(); return; }
+  const turno=rankTurno, c=cancion, d=dif; $('rankGuardar').disabled=true; $('rankMsg').textContent='Guardando…';
+  const r=await rankMandar(c,d,{n:nombre,p:Math.round(puntos),nota:rankNota});
+  if(turno!==rankTurno) return;
+  if(!r.ok){ $('rankMsg').textContent=r.error||'No se pudo guardar.'; $('rankGuardar').disabled=false; return; }
+  rankListo=true; try{ localStorage.setItem('percuhero_nombre',nombre); }catch(e){}
+  $('rankForm').style.display='none'; $('rankNombre').blur();
+  $('rankMsg').textContent=(r.puesto?'Quedaste en el puesto '+r.puesto:'Puntaje guardado')+(r.web?'.':' (ranking de este navegador).');
+  rankPintar($('rankLista'),r.top,nombre,r.puesto>5?10:5);
+}
+// Desde el menú: la tabla de la canción y dificultad elegidas.
+async function rankVer(){
+  estado='rank'; const turno=++rankTurno, c=cancion, d=dif;
+  $('rankTitulo').textContent='«'+CANCIONES[c].nombre+'» en '+DIFS[d].nombre.toLowerCase(); $('rankListaMenu').textContent=''; ver('ovRank');
+  const r=await rankPedir(c,d); if(turno!==rankTurno) return;
+  if(!r.web) $('rankTitulo').textContent+=' · puntajes de este navegador';
+  rankPintar($('rankListaMenu'),r.top,rankNombreGuardado(),10);
+}
+
+// ── TÁCTIL ───────────────────────────────────────────────────────────────────────────────────────
+// En un teléfono se juega tocando: cada dedo cae en el carril que tiene debajo (cualquier altura de
+// la pantalla sirve, así los pulgares no tapan la línea de golpe) y se mantiene para las notas con cola.
+const TACTIL=matchMedia('(pointer:coarse)').matches;
+const dedos=new Map();                                  // pointerId → carril
+function carrilDe(x){ return Math.max(0,Math.min(4,Math.floor((x-(L.cx-L.wBot/2))/L.wBot*5))); }
+function prepararTactil(){
+  const lz=$('lienzo');
+  lz.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse' || estado!=='juego') return;
+    e.preventDefault(); const c=carrilDe(e.clientX); dedos.set(e.pointerId,c); pulsar(c,'tactil');
+  });
+  const fuera=e=>{ if(!dedos.has(e.pointerId)) return; const c=dedos.get(e.pointerId); dedos.delete(e.pointerId);
+    if(![...dedos.values()].includes(c)) soltar(c); };
+  lz.addEventListener('pointerup',fuera); lz.addEventListener('pointercancel',fuera);
+  $('ovCal').addEventListener('pointerdown',e=>{ if(e.pointerType!=='mouse' && estado==='cal' && !e.target.closest('button')){ fuente='tactil'; calToque(); } });
+  if(TACTIL){
+    document.body.classList.add('tactil'); fuente='tactil';
+    $('pieInicio').textContent='Toca cada carril cuando la nota llega a la línea ámbar. Las notas con cola se mantienen apretadas. Mejor con audífonos con cable: los Bluetooth atrasan el sonido.';
+    document.querySelectorAll('.soloPc').forEach(p=>p.style.display='none');
+  }
+  if(TACTIL || !('serial' in navigator)){               // en un teléfono, o sin Web Serial (Firefox, Safari), no hay placa que conectar
+    for(const id of ['btnConectar','instalador','btnFirmware']){ const b=$(id); if(b) b.style.display='none'; }
+    $('btnJugar').classList.add('prim');
+  }
+}
 function marcarConexion(ok){ $('connDot').classList.toggle('ok',ok); $('connTxt').textContent=ok?'PercuSynth':'Sin placa'; }
 const TECLAS={d:0,f:1,g:2,h:3,j:4,'1':0,'2':1,'3':2,'4':3,'5':4};
 window.addEventListener('keydown',e=>{
-  const k=e.key.toLowerCase();
-  if(k==='escape'){ if(estado==='juego') pausar(); else if(estado==='pausa') seguir(); else if(estado==='cal') menu(); return; }
+  if(e.target && e.target.id==='rankNombre'){          // escribiendo el nombre: nada de esto es del juego
+    if(e.key==='Enter'){ e.preventDefault(); if(!e.repeat){ if(!rankListo && e.target.value.trim()) rankGuardar(); else if(estado==='fin'){ fuente='teclado'; empezar(); } } }
+    else if(e.key==='Escape') e.target.blur();
+    return; }
+  const k=(e.key||'').toLowerCase();
+  if(k==='escape'){ if(estado==='juego') pausar(); else if(estado==='pausa') seguir(); else if(estado==='cal'||estado==='rank') menu(); return; }
   if(k==='enter'||k===' '){ e.preventDefault(); if(e.repeat) return;
-    if(estado==='inicio'||estado==='fin'){ fuente='teclado'; empezar(); } else if(estado==='pausa') seguir(); return; }
+    if(estado==='inicio'||estado==='fin'){ fuente='teclado'; empezar(); } else if(estado==='pausa') seguir(); else if(estado==='rank') menu(); return; }
   if(estado==='inicio' && (k==='arrowup'||k==='arrowdown')){ e.preventDefault(); elegirCancion(cancion+(k==='arrowup'?-1:1)); pintarDif(); return; }
   if(estado==='inicio' && (k==='arrowleft'||k==='arrowright')){ dif=Math.max(0,Math.min(2,dif+(k==='arrowleft'?-1:1))); pintarDif(); return; }
   if(k in TECLAS && !e.repeat){ if(estado==='inicio') return; pulsar(TECLAS[k],'teclado'); }
 });
-window.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(k in TECLAS) soltar(TECLAS[k]); });
+window.addEventListener('keyup',e=>{ if(e.target && e.target.id==='rankNombre') return; const k=(e.key||'').toLowerCase(); if(k in TECLAS) soltar(TECLAS[k]); });
 
 $('btnConectar').onclick=conectar;
 $('btnJugar').onclick=()=>empezar();
@@ -4368,6 +4510,8 @@ $('calCerrar').onclick=()=>{ clearTimeout(calReloj); menu(); };
 $('btnSeguir').onclick=seguir; $('btnSalir').onclick=menu;
 $('btnOtra').onclick=()=>empezar(); $('btnMenu').onclick=menu;
 $('btnOtra2').onclick=()=>empezar(); $('btnMenu2').onclick=menu;
+$('btnRanking').onclick=rankVer; $('rankVolver').onclick=menu; $('rankGuardar').onclick=()=>rankGuardar();
+$('btnPausa').onclick=pausar;
 document.querySelectorAll('#difs .btn').forEach(b=>b.onclick=()=>{ dif=+b.dataset.d; pintarDif(); });
 document.querySelectorAll('#cancs .btn').forEach(b=>b.onclick=()=>{ elegirCancion(+b.dataset.c); pintarDif(); });
 $('btnFirmware').onclick=()=>{
@@ -4384,10 +4528,10 @@ let W=0, H=0, L={};
 function ajustar(){
   const dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
   lienzo.width=W*dpr; lienzo.height=H*dpr; g.setTransform(dpr,0,0,dpr,0,0);
-  const wBot=Math.min(W*0.66,H*0.92);
+  const wBot=Math.min(W<700?W*0.97:W*0.66,H*0.92);
   L={cx:W/2, yTop:H*0.13, yHit:H*0.80, wBot, wTop:wBot*0.20};
 }
-window.addEventListener('resize',ajustar); ajustar();
+window.addEventListener('resize',ajustar); ajustar(); prepararTactil();
 function letra(peso,px){ g.font=peso+' '+px+'px Archivo, "Arial Black", sans-serif'; try{ g.fontStretch='expanded'; }catch(e){} }
 function mezcla(a,b,k){ const r=i=>Math.round(a[i]+(b[i]-a[i])*k); return 'rgb('+r(0)+','+r(1)+','+r(2)+')'; }
 // Perspectiva: z = 0 en la línea de golpe, 1 en el horizonte. p = 1 abajo, 0 arriba.

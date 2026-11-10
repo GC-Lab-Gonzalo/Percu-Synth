@@ -54,6 +54,27 @@ que el viaje es más tranquilo.
 tarda en llegar tu toque. Se guarda por separado para la placa y para el teclado. Conviene hacerlo
 una vez, sobre todo con parlantes Bluetooth.
 
+## Ranking
+
+Al terminar una canción, o al quedarte sin energía, puedes escribir tu nombre (hasta 12 caracteres)
+y guardar el puntaje. Hay una tabla por canción y dificultad; el botón **Ranking** del menú muestra
+los 10 mejores de la que está elegida. Un nombre aparece una sola vez por tabla, con su mejor puntaje.
+
+- **En la web** ([gclabchile.com/percu-hero](https://gclabchile.com/percu-hero/)) la tabla es la misma
+  para todos: la guarda `ranking.php`, que va junto al `index.html` y escribe en `datos/ranking.json`
+  (la carpeta se crea sola y no se puede leer desde afuera).
+- **Abierto desde el disco**, o si el servidor no contesta, el ranking queda en ese navegador.
+
+Después de terminar, BTN3 espera 1,5 s antes de reiniciar, para que un botón de la canción no se
+salte el nombre.
+
+## En el teléfono
+
+Sin placa ni teclado se juega tocando la pantalla: cada dedo cae en el carril que tiene debajo, a
+cualquier altura, y se mantiene apretado en las notas con cola. La pista ocupa todo el ancho y arriba
+hay un botón de pausa. «Calibrar» guarda un ajuste aparte para la pantalla táctil. Con audífonos
+Bluetooth el sonido llega atrasado: mejor con cable o con el parlante del teléfono.
+
 ## La música
 
 Los carriles son un teclado, grave a la izquierda:

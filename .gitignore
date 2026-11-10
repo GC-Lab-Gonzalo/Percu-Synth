@@ -97,3 +97,6 @@ tools/simulador/Nueva carpeta/
 
 # Firmwares locales que el simulador no ofrece
 tools/simulador/ocultos_local.txt
+
+# Puntajes de prueba del ranking de Percu Hero en local
+videogame/percu_hero/datos/
