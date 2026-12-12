@@ -13,7 +13,8 @@
 // HARDWARE (usado por este firmware)
 // ==============================================================================================================================================
 // - Microcontrolador ESP32-S3
-// - Tira de LEDs WS2812 |DATA -> 46| (los primeros 6 LEDs son SMD internos del PCB → siempre apagados)
+// - 6 LEDs WS2812 SMD de la placa + tira WS2812 opcional en la bornera LED STRIP |DATA -> 46|
+//   (índices 0..5 = los de la placa · 6..65 = 60 LEDs de tira; sin tira, se animan solo los 6 de la placa)
 // - 5 Botones con pull-up |BTN1 -> 44, BTN2 -> 42, BTN3 -> 0, BTN4 -> 45, BTN5 -> 47|
 //   (ojo: este sketch los lee en el orden 42, 44, 45, 47, 0 — abajo cada botón dice lo que hace en la placa)
 // - 4 Potenciómetros analógicos |POT1 -> ADC1, POT2 -> ADC2, POT3 -> ADC8, POT4 -> ADC10|
@@ -31,8 +32,9 @@
 // ==============================================================================================================================================
 // DESCRIPCIÓN
 // ==============================================================================================================================================
-// Firmware de prueba y demo para la tira WS2812 del PercuSynth. Incluye
-// 6 modos de animación para verificar que todos los LEDs funcionan y para
+// Firmware de prueba y demo para los LEDs WS2812 del PercuSynth: los 6 de la placa
+// y una tira conectada en la bornera LED STRIP, que se suma a la misma cadena.
+// Incluye 6 modos de animación para verificar que todos los LEDs funcionan y para
 // usar como base de cualquier firmware que vaya a incorporar luces reactivas.
 //
 // Modos: SÓLIDO · CHASE · RAINBOW · TWINKLE · PULSO (breathing) · METEOR.
@@ -44,14 +46,14 @@
 // CONTROLES:
 // - BTN1 (44) → Modo anterior
 // - BTN2 (42) → Modo siguiente
-// - BTN3 (0)  → Apagar / reanudar la tira
+// - BTN3 (0)  → Apagar / reanudar los LEDs
 // - BTN4 (45) → Invertir dirección de la animación
 // - BTN5 (47) → Flash blanco (80 ms)
 //
 // - POT1 (ADC1)  → Brillo global (5 – 60 / 255)
 // - POT2 (ADC2)  → Color base (hue 0 – 255)
 // - POT3 (ADC8)  → Velocidad de animación (5 – 150 ms/frame)
-// - POT4 (ADC10) → Parámetro extra (depende del modo activo):
+// - POT4 (ADC10) → Parámetro extra (cambia con el modo):
 //                    · SÓLIDO/PULSO → saturación
 //                    · CHASE        → largo de la cola
 //                    · RAINBOW      → densidad de colores
@@ -59,18 +61,18 @@
 //                    · METEOR       → largo de la estela
 //
 // MODO DE USO:
-// 1. Al encender arranca en SÓLIDO con color rojo.
+// 1. Al encender arranca en SÓLIDO, del color que marque POT2.
 // 2. BTN2 avanza y BTN1 retrocede entre los 6 modos. El nombre del modo se imprime en Serial.
 // 3. POT1 sirve para ajustar el brillo a tu gusto antes de tocar otros pots.
-// 4. BTN3 funciona como "pánico" — apaga toda la tira sin reiniciar.
+// 4. BTN3 funciona como "pánico" — apaga todos los LEDs sin reiniciar.
 // ==============================================================================================================================================
 
 #include <FastLED.h>
 
 // ─── Configuración de hardware ───────────────────────────────
 #define LED_PIN      46
-#define NUM_LEDS    150
-#define START_LED     6    // LEDs 0-5 son SMD internos (montados al revés en v1) → siempre apagados
+#define NUM_LEDS     66    // 6 de la placa + 60 de tira (una tira más larga: sube este número y su fuente de 5 V)
+#define START_LED     0    // desde la placa V2.0 los 6 SMD se animan con la tira (en la v1 iban al revés y se apagaban)
 #define LED_TYPE     WS2812
 #define COLOR_ORDER  GRB
 #define MAX_BRIGHT   60    // 0-255 — mantener bajo para no sobrecargar la fuente
@@ -124,7 +126,7 @@ bool botonPresionado(uint8_t i) {
   return false;
 }
 
-// Mantiene los SMD internos siempre apagados
+// Apaga los LEDs anteriores a START_LED (con START_LED 0 no apaga ninguno; sirve para la placa v1)
 void apagarInternos() {
   for (int i = 0; i < START_LED; i++) leds[i] = CRGB::Black;
 }
@@ -221,8 +223,8 @@ void setup() {
     pinMode(BTN_PINS[i], INPUT_PULLUP);
 
   Serial.println("=== PercuSynth — Test LEDs WS2812 ===");
-  Serial.println("Pin datos: 46 | LEDs activos: 7-150");
-  Serial.println("BTN1/BTN2: cambiar modo | BTN3: dirección | BTN4: flash | BTN5: apagar");
+  Serial.println("Pin datos: 46 | LEDs: 6 de la placa + 60 de tira");
+  Serial.println("BTN1/BTN2: modo anterior/siguiente | BTN3: apagar | BTN4: dirección | BTN5: flash");
   Serial.print("Modo inicial: "); Serial.println(nombreModo[modo]);
 }
 

@@ -91,6 +91,10 @@
 //     (antes saltaban una vez por buffer: un pico del ADC o el gate eran escalones audibles).
 //   · Ninguna voz se corta en seco: al cruzar el umbral pasa a una cola de ~1.5 ms y se libera
 //     a −82 dB; si hay que ROBAR una voz que suena, su última muestra se apaga en ~1.5 ms (declick).
+//   · Al cambiar de acorde, del anterior quedan como máximo 4 colas (capPad). Con 8, las canciones
+//     de pad largo (CINEMATIC) juntaban hasta 28 voces: la CPU no alcanzaba y volvían los crujidos.
+//     Medido en el simulador (12-dic-2026): el máximo bajó de 28 a ~20 voces. La mezcla nunca satura:
+//     la salida llega como máximo a ~0,4 de la escala con las tres perillas al tope.
 // ==============================================================================================================================================
 // FUNCIONAMIENTO (LEDs — 6 SMD de la placa + LED RGB del módulo)
 // ==============================================================================================================================================
@@ -219,6 +223,8 @@ struct Voice {
   float    glideCoef;  // velocidad de glide hacia freqTarget (1 = instantáneo)
   float    vibRamp;    // onset de vibrato 0→1 (melodía; el vibrato "entra" tras el ataque)
   float    vibPhase;   // fase del vibrato por voz (rate dinámico a lo largo de la nota)
+  float    vibDepth, vibR0, vibR1;   // vibrato de ESTA nota (antes eran globales: cada nota nueva
+                                     // le cambiaba de golpe el vibrato a la que se estaba apagando)
   uint32_t age;
 };
 // stage 4 = COLA CORTA: la voz cruzó el umbral de −62 dB y se apaga en ~1.5 ms antes de liberarse
@@ -543,6 +549,7 @@ int spawnVoice(int semi, float gain, float pan, uint8_t kind, uint8_t layer,
   v.atkInc = atkInc; v.decCoef = decCoef; v.wave = wave;
   v.lp = 0.0f; v.lpA = lpA; v.afterAtk = afterAtk;
   v.freqTarget = v.freq; v.glideCoef = 1.0f; v.vibRamp = 0.0f; v.vibPhase = 0.0f;
+  v.vibDepth = melVibDepth; v.vibR0 = melVibR0; v.vibR1 = melVibR1;
   v.age    = voiceCounter++;
 
   // Paneo equal-power vía tabla de seno
@@ -598,7 +605,8 @@ void capPad(int keep) {
 // ─── Disparar un acorde diatónico como pad sostenido ───────
 void triggerPadChord(int deg) {
   releaseAllPad();
-  capPad(8);
+  capPad(4);   // del acorde anterior quedan sonando 4 colas como máximo (antes 8: con releases de
+               // hasta 5 s se juntaban 28 de 32 voces y la CPU no alcanzaba a llenar el audio)
   int r  = keyRoot + degSemi(deg);
   int t3 = keyRoot + degSemi(deg + 2);
   int t5 = keyRoot + degSemi(deg + 4);
@@ -1474,10 +1482,10 @@ void renderBuffer() {
       if (v.kind == KIND_MEL) {                   // melodía: portamento (glide) + vibrato dinámico
         v.freq += (v.freqTarget - v.freq) * v.glideCoef;
         if (v.vibRamp < 1.0f) { v.vibRamp += 0.00008f; if (v.vibRamp > 1.0f) v.vibRamp = 1.0f; }
-        float vrate = melVibR0 + (melVibR1 - melVibR0) * v.vibRamp;   // rate DINÁMICO (acelera)
+        float vrate = v.vibR0 + (v.vibR1 - v.vibR0) * v.vibRamp;     // rate DINÁMICO (acelera)
         v.vibPhase += vrate * INV_SR;
         if (v.vibPhase >= 1.0f) v.vibPhase -= 1.0f;
-        float vib = 1.0f + melVibDepth * v.vibRamp * oscSine(v.vibPhase);  // onset suave del vibrato
+        float vib = 1.0f + v.vibDepth * v.vibRamp * oscSine(v.vibPhase);   // onset suave del vibrato
         dt = v.freq * vib * INV_SR;
       } else {
         dt = v.freq * INV_SR;
